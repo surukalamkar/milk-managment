@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1089848015684",
+    "project_id": "intershiptask-7db33",
+    "storage_bucket": "intershiptask-7db33.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1089848015684:android:a9221bff77e20bdc173511",
+        "android_client_info": {
+          "package_name": "com.example.milkmanagment"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDIrxrf9Ougf4K6ugGyZoVJdDpSafsUesE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
