@@ -1,31 +1,29 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class ThemeProvider with ChangeNotifier {
-  bool _isDarkMode = false;
+class ThemeNotifier extends StateNotifier<bool> {
   late SharedPreferences _prefs;
 
-  bool get isDarkMode => _isDarkMode;
-
-  ThemeProvider() {
+  ThemeNotifier() : super(false) {
     _initializeTheme();
   }
 
   Future<void> _initializeTheme() async {
     _prefs = await SharedPreferences.getInstance();
-    _isDarkMode = _prefs.getBool('isDarkMode') ?? false;
-    notifyListeners();
+    state = _prefs.getBool('isDarkMode') ?? false;
   }
 
   Future<void> toggleTheme() async {
-    _isDarkMode = !_isDarkMode;
-    await _prefs.setBool('isDarkMode', _isDarkMode);
-    notifyListeners();
+    state = !state;
+    await _prefs.setBool('isDarkMode', state);
   }
 
   Future<void> setDarkMode(bool value) async {
-    _isDarkMode = value;
-    await _prefs.setBool('isDarkMode', _isDarkMode);
-    notifyListeners();
+    state = value;
+    await _prefs.setBool('isDarkMode', value);
   }
 }
+
+final themeProvider = StateNotifierProvider<ThemeNotifier, bool>((ref) {
+  return ThemeNotifier();
+});

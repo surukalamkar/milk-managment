@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:milkmanagment/providers/auth_provider.dart';
 import 'package:milkmanagment/widgets/index.dart';
 
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -24,6 +25,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authProvider);
+
     return Scaffold(
       body: SingleChildScrollView(
         child: Padding(
@@ -52,119 +55,116 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
               ),
               const SizedBox(height: 48),
-              Consumer<AuthProvider>(
-                builder: (context, authProvider, child) {
-                  return Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        CustomTextField(
-                          label: 'Email',
-                          hint: 'Enter your email',
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          prefixIcon: const Icon(Icons.email),
-                          validator: (value) {
-                            if (value?.isEmpty ?? true) {
-                              return 'Email is required';
-                            }
-                            if (!value!.contains('@')) {
-                              return 'Enter a valid email';
-                            }
-                            return null;
-                          },
+              Form(
+                key: _formKey,
+                child: Column(
+                  children: [
+                    CustomTextField(
+                      label: 'Email',
+                      hint: 'Enter your email',
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      prefixIcon: const Icon(Icons.email),
+                      validator: (value) {
+                        if (value?.isEmpty ?? true) {
+                          return 'Email is required';
+                        }
+                        if (!value!.contains('@')) {
+                          return 'Enter a valid email';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    CustomTextField(
+                      label: 'Password',
+                      hint: 'Enter your password',
+                      controller: _passwordController,
+                      obscureText: true,
+                      prefixIcon: const Icon(Icons.lock),
+                      validator: (value) {
+                        if (value?.isEmpty ?? true) {
+                          return 'Password is required';
+                        }
+                        if (value!.length < 6) {
+                          return 'Password must be at least 6 characters';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    if (authState.error != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.1),
+                          border: Border.all(color: Colors.red),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        const SizedBox(height: 16),
-                        CustomTextField(
-                          label: 'Password',
-                          hint: 'Enter your password',
-                          controller: _passwordController,
-                          obscureText: true,
-                          prefixIcon: const Icon(Icons.lock),
-                          validator: (value) {
-                            if (value?.isEmpty ?? true) {
-                              return 'Password is required';
-                            }
-                            if (value!.length < 6) {
-                              return 'Password must be at least 6 characters';
-                            }
-                            return null;
-                          },
+                        child: Text(
+                          authState.error!,
+                          style: const TextStyle(color: Colors.red),
                         ),
-                        const SizedBox(height: 24),
-                        if (authProvider.error != null) ...[
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.withOpacity(0.1),
-                              border: Border.all(color: Colors.red),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              authProvider.error!,
-                              style: const TextStyle(color: Colors.red),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        CustomButton(
-                          label: 'Login',
-                          isLoading: authProvider.isLoading,
-                          onPressed: () async {
-                            if (_formKey.currentState!.validate()) {
-                              try {
-                                final success = await authProvider.login(
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    CustomButton(
+                      label: 'Login',
+                      isLoading: authState.isLoading,
+                      onPressed: () async {
+                        if (_formKey.currentState!.validate()) {
+                          try {
+                            final success = await ref
+                                .read(authProvider.notifier)
+                                .login(
                                   email: _emailController.text,
                                   password: _passwordController.text,
                                 );
 
-                                if (success && mounted) {
-                                  Navigator.of(context).pushReplacementNamed('/home');
-                                }
-                              } catch (e) {
-                                // Check if the error is "user-not-found"
-                                if (e.toString().contains('user-not-found') ||
-                                    e.toString().contains('User not found')) {
-                                  if (mounted) {
-                                    Navigator.of(context).pushNamed(
-                                      '/register',
-                                      arguments: _emailController.text,
-                                    );
-                                  }
-                                }
-                                // Other errors will be handled by the AuthProvider and displayed in the UI
+                            if (success && mounted) {
+                              if (context.mounted) {
+                                context.go('/home');
                               }
                             }
-                          },
+                          } catch (e) {
+                            if (e.toString().contains('user-not-found') ||
+                                e.toString().contains('User not found')) {
+                              if (mounted && context.mounted) {
+                                context.push(
+                                  '/register?email=${Uri.encodeComponent(_emailController.text)}',
+                                );
+                              }
+                            }
+                          }
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    CustomButton(
+                      label: 'Forgot Password?',
+                      isOutlined: true,
+                      onPressed: () {
+                        context.push('/forgot-password');
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          "Don't have an account? ",
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
-                        const SizedBox(height: 16),
-                        CustomButton(
-                          label: 'Forgot Password?',
-                          isOutlined: true,
+                        TextButton(
                           onPressed: () {
-                            Navigator.of(context).pushNamed('/forgot-password');
+                            context.push('/register');
                           },
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              "Don't have an account? ",
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pushNamed('/register');
-                              },
-                              child: const Text('Sign up'),
-                            ),
-                          ],
+                          child: const Text('Sign up'),
                         ),
                       ],
                     ),
-                  );
-                },
+                  ],
+                ),
               ),
             ],
           ),

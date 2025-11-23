@@ -1,30 +1,47 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/models/index.dart';
 import 'package:milkmanagment/services/index.dart';
 
-class SyncProvider with ChangeNotifier {
+class SyncProviderState {
+  final bool isOnline;
+  final bool isSyncing;
+  final int pendingCount;
+  final int failedCount;
+
+  SyncProviderState({
+    this.isOnline = false,
+    this.isSyncing = false,
+    this.pendingCount = 0,
+    this.failedCount = 0,
+  });
+
+  SyncProviderState copyWith({
+    bool? isOnline,
+    bool? isSyncing,
+    int? pendingCount,
+    int? failedCount,
+  }) {
+    return SyncProviderState(
+      isOnline: isOnline ?? this.isOnline,
+      isSyncing: isSyncing ?? this.isSyncing,
+      pendingCount: pendingCount ?? this.pendingCount,
+      failedCount: failedCount ?? this.failedCount,
+    );
+  }
+}
+
+class SyncNotifier extends StateNotifier<SyncProviderState> {
   final DatabaseService _dbService = DatabaseService();
   final FirebaseService _firebaseService = FirebaseService();
   final ConnectivityService _connectivityService = ConnectivityService();
 
-  bool _isOnline = false;
-  bool _isSyncing = false;
-  int _pendingCount = 0;
-  int _failedCount = 0;
-
-  bool get isOnline => _isOnline;
-  bool get isSyncing => _isSyncing;
-  int get pendingCount => _pendingCount;
-  int get failedCount => _failedCount;
-
-  SyncProvider() {
+  SyncNotifier() : super(SyncProviderState()) {
     _initializeConnectivity();
   }
 
   void _initializeConnectivity() {
     _connectivityService.connectivityStream.listen((isOnline) {
-      _isOnline = isOnline;
-      notifyListeners();
+      state = state.copyWith(isOnline: isOnline);
       if (isOnline) {
         syncAll();
       }
@@ -35,25 +52,24 @@ class SyncProvider with ChangeNotifier {
     final pending = await _dbService.getPendingSyncStatus();
     final failed = await _dbService.getFailedSyncStatus();
 
-    _pendingCount = pending.length;
-    _failedCount = failed.length;
-    notifyListeners();
+    state = state.copyWith(
+      pendingCount: pending.length,
+      failedCount: failed.length,
+    );
   }
 
   Future<void> syncAll() async {
-    if (_isSyncing) return;
+    if (state.isSyncing) return;
 
-    _isSyncing = true;
-    notifyListeners();
+    state = state.copyWith(isSyncing: true);
 
     try {
       await _firebaseService.syncAllPendingData();
       await updateSyncStatus();
     } catch (e) {
-      notifyListeners();
+      // Error handling
     } finally {
-      _isSyncing = false;
-      notifyListeners();
+      state = state.copyWith(isSyncing: false);
     }
   }
 
@@ -79,3 +95,7 @@ class SyncProvider with ChangeNotifier {
     return await _firebaseService.getSyncLogs(userId);
   }
 }
+
+final syncProvider = StateNotifierProvider<SyncNotifier, SyncProviderState>((ref) {
+  return SyncNotifier();
+});

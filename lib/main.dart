@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:milkmanagment/config/theme.dart';
 import 'package:milkmanagment/firebase_options.dart';
 import 'package:milkmanagment/models/index.dart';
@@ -22,8 +23,6 @@ import 'dart:developer';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Initialize database
   try {
     await DatabaseService().initialize();
   } catch (e) {
@@ -35,71 +34,114 @@ Future<void> main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
   } catch (e) {
-    // Firebase app already exists, continue
     log('Firebase already initialized: $e');
   }
-  runApp(const MainApp());
+  runApp(const ProviderScope(child: MainApp()));
 }
+final routerProvider = Provider<GoRouter>((ref) {
+  final authState = ref.watch(authProvider);
 
-class MainApp extends StatelessWidget {
+  return GoRouter(
+    initialLocation: authState.isLoggedIn ? '/home' : '/login',
+    routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) {
+          final email = state.uri.queryParameters['email'];
+          return RegisterScreen(initialEmail: email);
+        },
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/home',
+        builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: '/vendors',
+        builder: (context, state) => const VendorListScreen(),
+      ),
+      GoRoute(
+        path: '/add-vendor',
+        builder: (context, state) => const AddVendorScreen(),
+      ),
+      GoRoute(
+        path: '/edit-vendor',
+        builder: (context, state) {
+          final vendor = state.extra as Vendor?;
+          return vendor != null
+              ? EditVendorScreen(vendor: vendor)
+              : const VendorListScreen();
+        },
+      ),
+      GoRoute(
+        path: '/vendor-details',
+        builder: (context, state) {
+          return const VendorListScreen();
+        },
+      ),
+      GoRoute(
+        path: '/add-entry',
+        builder: (context, state) => const AddMilkEntryScreen(),
+      ),
+      GoRoute(
+        path: '/edit-entry',
+        builder: (context, state) {
+          final entry = state.extra as MilkEntry?;
+          return entry != null
+              ? EditMilkEntryScreen(entry: entry)
+              : const AddMilkEntryScreen();
+        },
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminDashboard(),
+      ),
+      GoRoute(
+        path: '/billing',
+        builder: (context, state) => const BillingScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+    ],
+    redirect: (context, state) {
+      final isLoggedIn = authState.isLoggedIn;
+      final isGoingToLogin = state.matchedLocation == '/login';
+      final isGoingToRegister = state.matchedLocation == '/register';
+      final isGoingToForgotPassword = state.matchedLocation == '/forgot-password';
+      if (!isLoggedIn && !isGoingToLogin && !isGoingToRegister && !isGoingToForgotPassword) {
+        return '/login';
+      }
+      if (isLoggedIn && (isGoingToLogin || isGoingToRegister || isGoingToForgotPassword)) {
+        return '/home';
+      }
+      return null;
+    },
+  );
+});
+class MainApp extends ConsumerWidget {
   const MainApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => VendorProvider()),
-        ChangeNotifierProvider(create: (_) => MilkEntryProvider()),
-        ChangeNotifierProvider(create: (_) => SyncProvider()),
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-      ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, _) {
-          return MaterialApp(
-            debugShowCheckedModeBanner: false,
-            title: 'Milk Management',
-            theme: AppTheme.lightTheme(),
-            darkTheme: AppTheme.darkTheme(),
-            themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-            home: Consumer<AuthProvider>(
-              builder: (context, authProvider, _) {
-                if (authProvider.isLoggedIn) {
-                  return const HomeScreen();
-                }
-                return const LoginScreen();
-              },
-            ),
-            routes: {
-              '/login': (context) => const LoginScreen(),
-              '/register': (context) {
-                final email = ModalRoute.of(context)?.settings.arguments as String?;
-                return RegisterScreen(initialEmail: email);
-              },
-              '/forgot-password': (context) => const ForgotPasswordScreen(),
-              '/home': (context) => const HomeScreen(),
-              '/vendors': (context) => const VendorListScreen(),
-              '/add-vendor': (context) => const AddVendorScreen(),
-              '/edit-vendor': (context) {
-                final vendor = ModalRoute.of(context)?.settings.arguments as Vendor?;
-                return vendor != null
-                    ? EditVendorScreen(vendor: vendor)
-                    : const VendorListScreen();
-              },
-              '/add-entry': (context) => const AddMilkEntryScreen(),
-              '/edit-entry': (context) {
-                final entry = ModalRoute.of(context)?.settings.arguments as MilkEntry?;
-                return entry != null
-                    ? EditMilkEntryScreen(entry: entry)
-                    : const AddMilkEntryScreen();
-              },
-              '/admin': (context) => const AdminDashboard(),
-              '/billing': (context) => const BillingScreen(),
-              '/settings': (context) => const SettingsScreen(),
-            },
-          );
-        },
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(routerProvider);
+    final themeState = ref.watch(themeProvider);
+
+    return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      title: 'Milk Management',
+      theme: AppTheme.lightTheme(),
+      darkTheme: AppTheme.darkTheme(),
+      themeMode: themeState ? ThemeMode.dark : ThemeMode.light,
+      routerConfig: router,
     );
   }
 }

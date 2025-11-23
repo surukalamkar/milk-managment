@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/providers/index.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({Key? key}) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings'),
@@ -15,17 +15,18 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         children: [
           _buildSectionHeader(context, 'Appearance'),
-          Consumer<ThemeProvider>(
-            builder: (context, themeProvider, _) {
+          Consumer(
+            builder: (context, ref, _) {
+              final isDarkMode = ref.watch(themeProvider);
               return ListTile(
                 leading: Icon(
-                  themeProvider.isDarkMode ? Icons.dark_mode : Icons.light_mode,
+                  isDarkMode ? Icons.dark_mode : Icons.light_mode,
                 ),
                 title: const Text('Dark Mode'),
                 trailing: Switch(
-                  value: themeProvider.isDarkMode,
+                  value: isDarkMode,
                   onChanged: (value) {
-                    themeProvider.setDarkMode(value);
+                    ref.read(themeProvider.notifier).setDarkMode(value);
                   },
                 ),
               );
@@ -33,13 +34,14 @@ class SettingsScreen extends StatelessWidget {
           ),
           const Divider(),
           _buildSectionHeader(context, 'Data & Sync'),
-          Consumer<SyncProvider>(
-            builder: (context, syncProvider, _) {
+          Consumer(
+            builder: (context, ref, _) {
+              final syncState = ref.watch(syncProvider);
               return ListTile(
                 leading: const Icon(Icons.cloud_sync),
                 title: const Text('Sync Now'),
-                subtitle: syncProvider.isSyncing ? const Text('Syncing...') : null,
-                trailing: syncProvider.isSyncing
+                subtitle: syncState.isSyncing ? const Text('Syncing...') : null,
+                trailing: syncState.isSyncing
                     ? SizedBox(
                         width: 24,
                         height: 24,
@@ -51,10 +53,10 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       )
                     : const Icon(Icons.chevron_right),
-                onTap: syncProvider.isSyncing
+                onTap: syncState.isSyncing
                     ? null
                     : () {
-                        syncProvider.syncAll();
+                        ref.read(syncProvider.notifier).syncAll();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Syncing data...')),
                         );
@@ -79,17 +81,21 @@ class SettingsScreen extends StatelessWidget {
           ),
           const Divider(),
           _buildSectionHeader(context, 'Account'),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Logout'),
-            onTap: () {
-              _showConfirmDialog(
-                context,
-                'Logout',
-                'Are you sure you want to logout?',
-                () {
-                  context.read<AuthProvider>().logout();
-                  Navigator.of(context).pushReplacementNamed('/login');
+          Consumer(
+            builder: (context, ref, _) {
+              return ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Logout'),
+                onTap: () {
+                  _showConfirmDialog(
+                    context,
+                    'Logout',
+                    'Are you sure you want to logout?',
+                    () {
+                      ref.read(authProvider.notifier).logout();
+                      Navigator.of(context).pushReplacementNamed('/login');
+                    },
+                  );
                 },
               );
             },
@@ -168,8 +174,6 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _clearLocalCache(BuildContext context) async {
     try {
-      // Note: This method is not implemented yet
-      // TODO: Implement proper local cache clearing
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Local cache clearing not implemented yet')),
       );

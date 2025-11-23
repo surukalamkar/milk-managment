@@ -1,34 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:milkmanagment/providers/index.dart';
 import 'package:milkmanagment/widgets/index.dart';
 import 'package:intl/intl.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+class HomeScreen extends ConsumerWidget {
+  const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Initialize data loading
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final vendorProvider = context.read<VendorProvider>();
-      final milkEntryProvider = context.read<MilkEntryProvider>();
-      final syncProvider = context.read<SyncProvider>();
-
-      // Always sync vendors from Firebase to ensure latest data
-      vendorProvider.syncVendors();
-      milkEntryProvider.loadEntriesByDate(DateTime.now());
-      syncProvider.updateSyncStatus();
+      ref.read(vendorProvider.notifier).syncVendors();
+      ref.read(milkEntryProvider.notifier).loadEntriesByDate(DateTime.now());
+      ref.read(syncProvider.notifier).updateSyncStatus();
     });
-  }
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Milk Management'),
@@ -37,19 +24,16 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
-              Navigator.of(context).pushNamed('/settings');
+              context.push('/settings');
             },
           ),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          final syncProvider = context.read<SyncProvider>();
-          await syncProvider.syncAll();
-          final vendorProvider = context.read<VendorProvider>();
-          final milkEntryProvider = context.read<MilkEntryProvider>();
-          await vendorProvider.loadVendors();
-          await milkEntryProvider.loadEntriesByDate(DateTime.now());
+          await ref.read(syncProvider.notifier).syncAll();
+          await ref.read(vendorProvider.notifier).loadVendors();
+          await ref.read(milkEntryProvider.notifier).loadEntriesByDate(DateTime.now());
         },
         child: SingleChildScrollView(
           child: Padding(
@@ -69,25 +53,17 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                         ),
-                        Consumer<AuthProvider>(
-                          builder: (context, authProvider, _) {
-                            return Text(
-                              authProvider.user?.name ?? 'User',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Colors.grey[600],
-                                  ),
-                            );
-                          },
+                        Text(
+                          ref.watch(authProvider).user?.name ?? 'User',
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Colors.grey[600],
+                              ),
                         ),
                       ],
                     ),
-                    Consumer<SyncProvider>(
-                      builder: (context, syncProvider, _) {
-                        return Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: SyncIndicator(),
-                        );
-                      },
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: SyncIndicator(),
                     ),
                   ],
                 ),
@@ -103,11 +79,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                _buildSummaryCards(),
+                _buildSummaryCards(context, ref),
                 const SizedBox(height: 24),
-                _buildActionButtons(),
+                _buildActionButtons(context, ref),
                 const SizedBox(height: 24),
-                _buildTodayEntries(),
+                _buildTodayEntries(context, ref),
               ],
             ),
           ),
@@ -116,13 +92,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSummaryCards() {
-    return Consumer<MilkEntryProvider>(
-      builder: (context, milkEntryProvider, _) {
-        final totalLiters = milkEntryProvider.getTotalLiters();
-        final totalAmount = milkEntryProvider.getTotalAmount();
+  Widget _buildSummaryCards(BuildContext context, WidgetRef ref) {
+    final milkEntryState = ref.watch(milkEntryProvider);
+    final totalLiters = ref.read(milkEntryProvider.notifier).getTotalLiters();
+    final totalAmount = ref.read(milkEntryProvider.notifier).getTotalAmount();
 
-        return GridView.count(
+    return GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -146,21 +121,17 @@ class _HomeScreenState extends State<HomeScreen> {
               textColor: Colors.green,
               icon: Icons.currency_rupee,
             ),
-            Consumer<VendorProvider>(
-              builder: (context, vendorProvider, _) {
-                return SummaryCard(
-                  title: 'Total Vendors',
-                  value: vendorProvider.vendors.length.toString(),
-                  subtitle: 'active',
-                  backgroundColor: Colors.orange.withOpacity(0.1),
-                  textColor: Colors.orange,
-                  icon: Icons.people,
-                );
-              },
+            SummaryCard(
+              title: 'Total Vendors',
+              value: ref.watch(vendorProvider).vendors.length.toString(),
+              subtitle: 'active',
+              backgroundColor: Colors.orange.withOpacity(0.1),
+              textColor: Colors.orange,
+              icon: Icons.people,
             ),
             SummaryCard(
               title: 'Entries Today',
-              value: milkEntryProvider.entries.length.toString(),
+              value: milkEntryState.entries.length.toString(),
               subtitle: 'entries',
               backgroundColor: Colors.purple.withOpacity(0.1),
               textColor: Colors.purple,
@@ -168,11 +139,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         );
-      },
-    );
   }
 
-  Widget _buildActionButtons() {
+  Widget _buildActionButtons(BuildContext context, WidgetRef ref) {
     return Column(
       children: [
         Row(
@@ -181,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: CustomButton(
                 label: 'Add Entry',
                 onPressed: () {
-                  Navigator.of(context).pushNamed('/add-entry');
+                  context.push('/add-entry');
                 },
               ),
             ),
@@ -190,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: CustomButton(
                 label: 'View Vendors',
                 onPressed: () {
-                  Navigator.of(context).pushNamed('/vendors');
+                  context.push('/vendors');
                 },
               ),
             ),
@@ -204,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'Billing',
                 isOutlined: true,
                 onPressed: () {
-                  Navigator.of(context).pushNamed('/billing');
+                  context.push('/billing');
                 },
               ),
             ),
@@ -214,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'Admin Panel',
                 isOutlined: true,
                 onPressed: () {
-                  Navigator.of(context).pushNamed('/admin');
+                  context.push('/admin');
                 },
               ),
             ),
@@ -228,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'Sync Now',
                 isOutlined: true,
                 onPressed: () {
-                  context.read<SyncProvider>().syncAll();
+                  ref.read(syncProvider.notifier).syncAll();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Syncing data...')),
                   );
@@ -241,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildTodayEntries() {
+  Widget _buildTodayEntries(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -252,9 +221,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
         ),
         const SizedBox(height: 12),
-        Consumer2<MilkEntryProvider, VendorProvider>(
-          builder: (context, milkEntryProvider, vendorProvider, _) {
-            if (milkEntryProvider.entries.isEmpty) {
+        Builder(
+          builder: (context) {
+            final milkEntryState = ref.watch(milkEntryProvider);
+            if (milkEntryState.entries.isEmpty) {
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(32),
@@ -281,19 +251,16 @@ class _HomeScreenState extends State<HomeScreen> {
             return ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: milkEntryProvider.entries.length,
+              itemCount: milkEntryState.entries.length,
               itemBuilder: (context, index) {
-                final entry = milkEntryProvider.entries[index];
-                final vendor = vendorProvider.getVendorById(entry.vendorId);
+                final entry = milkEntryState.entries[index];
+                final vendor = ref.read(vendorProvider).getVendorById(entry.vendorId);
 
                 return MilkEntryCard(
                   entry: entry,
                   vendorName: vendor?.name ?? 'Unknown',
                   onEdit: () {
-                    Navigator.of(context).pushNamed(
-                      '/edit-entry',
-                      arguments: entry,
-                    );
+                    context.push('/edit-entry', extra: entry);
                   },
                   onDelete: () {
                     _showDeleteDialog(
@@ -301,7 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       'Delete Entry',
                       'Are you sure you want to delete this entry?',
                       () {
-                        milkEntryProvider.deleteEntry(entry.id);
+                        ref.read(milkEntryProvider.notifier).deleteEntry(entry.id);
                         Navigator.pop(context);
                       },
                     );

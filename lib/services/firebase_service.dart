@@ -11,7 +11,6 @@ class FirebaseService {
 
   static const String vendorsCollection = 'vendors';
   static const String milkEntriesCollection = 'milk_entries';
-  static const String usersCollection = 'users';
   static const String syncLogsCollection = 'sync_logs';
 
   Future<void> uploadVendor(Vendor vendor) async {
@@ -38,17 +37,6 @@ class FirebaseService {
       await _updateSyncStatus(entry.id, 'milk_entry', SyncState.synced);
     } catch (e) {
       await _updateSyncStatus(entry.id, 'milk_entry', SyncState.failed, error: e.toString());
-      rethrow;
-    }
-  }
-
-  Future<void> uploadUser(User user) async {
-    try {
-      await _firestore
-          .collection(usersCollection)
-          .doc(user.uid)
-          .set(user.toMap(), SetOptions(merge: true));
-    } catch (e) {
       rethrow;
     }
   }
@@ -215,7 +203,6 @@ class FirebaseService {
   Future<void> uploadUserProfile(User user) async {
     try {
       await _dbService.insertUser(user);
-      await uploadUser(user);
     } catch (e) {
       rethrow;
     }
@@ -223,16 +210,28 @@ class FirebaseService {
 
   Future<User?> fetchUserProfile(String uid) async {
     try {
-      final doc = await _firestore.collection(usersCollection).doc(uid).get();
-      if (doc.exists) {
-        final user = User.fromMap(doc.data()!);
+      final localUser = await _dbService.getUser(uid);
+      if (localUser != null) {
+        return localUser;
+      }
+
+      final firebaseUser = _firebaseAuth.currentUser;
+      if (firebaseUser != null) {
+        final user = User(
+          uid: uid,
+          email: firebaseUser.email ?? '',
+          name: firebaseUser.displayName ?? 'User',
+          role: UserRole.farmer,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
         await _dbService.insertUser(user);
         return user;
       }
+
       return null;
     } catch (e) {
-      final localUser = await _dbService.getUser(uid);
-      return localUser;
+      rethrow;
     }
   }
 

@@ -1,26 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/models/index.dart';
 import 'package:milkmanagment/providers/index.dart';
 import 'package:milkmanagment/widgets/index.dart';
 import 'package:intl/intl.dart';
 
-class AdminDashboard extends StatefulWidget {
+class AdminDashboard extends ConsumerStatefulWidget {
   const AdminDashboard({super.key});
   @override
-  State<AdminDashboard> createState() => _AdminDashboardState();
+  ConsumerState<AdminDashboard> createState() => _AdminDashboardState();
 }
-class _AdminDashboardState extends State<AdminDashboard> {
+class _AdminDashboardState extends ConsumerState<AdminDashboard> {
   DateTime _startDate = DateTime.now().subtract(const Duration(days: 30));
   DateTime _endDate = DateTime.now();
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final milkEntryProvider = context.read<MilkEntryProvider>();
-      final vendorProvider = context.read<VendorProvider>();
-      milkEntryProvider.loadEntriesByDateRange(_startDate, _endDate);
-      vendorProvider.syncVendors();
+      ref.read(milkEntryProvider.notifier).loadEntriesByDateRange(_startDate, _endDate);
+      ref.read(vendorProvider.notifier).syncVendors();
     });
   }
 
@@ -148,11 +146,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Widget _buildSummaryCards() {
-    return Consumer<MilkEntryProvider>(
-      builder: (context, milkEntryProvider, _) {
-        final totalLiters = milkEntryProvider.getTotalLiters();
-        final totalAmount = milkEntryProvider.getTotalAmount();
-        final totalEntries = milkEntryProvider.entries.length;
+    return Consumer(
+      builder: (context, ref, _) {
+        final milkEntryState = ref.watch(milkEntryProvider);
+        final totalLiters = milkEntryState.getTotalLiters();
+        final totalAmount = milkEntryState.getTotalAmount();
+        final totalEntries = milkEntryState.entries.length;
         return GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
@@ -211,11 +210,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
               ),
         ),
         const SizedBox(height: 12),
-        Consumer2<MilkEntryProvider, VendorProvider>(
-          builder: (context, milkEntryProvider, vendorProvider, _) {
+        Consumer(
+          builder: (context, ref, _) {
+            final milkEntryState = ref.watch(milkEntryProvider);
+            final vendorState = ref.watch(vendorProvider);
             final vendorTotals = <String, (double, double)>{};
 
-            for (var entry in milkEntryProvider.entries) {
+            for (var entry in milkEntryState.entries) {
               if (!vendorTotals.containsKey(entry.vendorId)) {
                 vendorTotals[entry.vendorId] = (0, 0);
               }
@@ -251,7 +252,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               itemCount: topFive.length,
               itemBuilder: (context, index) {
                 final entry = topFive[index];
-                final vendor = vendorProvider.getVendorById(entry.key);
+                final vendor = vendorState.getVendorById(entry.key);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -308,9 +309,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
               ),
         ),
         const SizedBox(height: 12),
-        Consumer<MilkEntryProvider>(
-          builder: (context, milkEntryProvider, _) {
-            final breakdown = milkEntryProvider.getLitersByType();
+        Consumer(
+          builder: (context, ref, _) {
+            final milkEntryState = ref.watch(milkEntryProvider);
+            final breakdown = milkEntryState.getLitersByType();
             final total = breakdown.values.fold(0.0, (a, b) => a + b);
 
             if (breakdown.isEmpty) {
@@ -391,9 +393,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Widget _buildVendorsTab() {
-    return Consumer<VendorProvider>(
-      builder: (context, vendorProvider, _) {
-        if (vendorProvider.isLoading) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final vendorState = ref.watch(vendorProvider);
+        if (vendorState.isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
 
@@ -404,12 +407,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
               child: CustomButton(
                 label: 'Export Vendors (CSV)',
                 onPressed: () {
-                  _exportVendorsCSV(vendorProvider.vendors);
+                  _exportVendorsCSV(vendorState.vendors);
                 },
               ),
             ),
             Expanded(
-              child: vendorProvider.vendors.isEmpty
+              child: vendorState.vendors.isEmpty
                   ? Center(
                       child: Text(
                         'No vendors found',
@@ -420,9 +423,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: vendorProvider.vendors.length,
+                      itemCount: vendorState.vendors.length,
                       itemBuilder: (context, index) {
-                        final vendor = vendorProvider.vendors[index];
+                        final vendor = vendorState.vendors[index];
                         return VendorCard(
                           vendor: vendor,
                           onEdit: () {},
@@ -439,8 +442,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Widget _buildEntriesTab() {
-    return Consumer<MilkEntryProvider>(
-      builder: (context, milkEntryProvider, _) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final milkEntryState = ref.watch(milkEntryProvider);
         return Column(
           children: [
             Padding(
@@ -448,16 +452,16 @@ class _AdminDashboardState extends State<AdminDashboard> {
               child: CustomButton(
                 label: 'Export Entries (CSV)',
                 onPressed: () {
-                  _exportEntriesCSV(milkEntryProvider.entries);
+                  _exportEntriesCSV(milkEntryState.entries);
                 },
               ),
             ),
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: milkEntryProvider.entries.length,
+                itemCount: milkEntryState.entries.length,
                 itemBuilder: (context, index) {
-                  final entry = milkEntryProvider.entries[index];
+                  final entry = milkEntryState.entries[index];
                   return Card(
                     child: ListTile(
                       title: Text(entry.milkType.name.toUpperCase()),
@@ -475,10 +479,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Widget _buildLogsTab() {
-    return Consumer2<SyncProvider, AuthProvider>(
-      builder: (context, syncProvider, authProvider, _) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final syncState = ref.watch(syncProvider);
+        final authState = ref.watch(authProvider);
         return FutureBuilder<List<Map<String, dynamic>>>(
-          future: syncProvider.getSyncLogs(authProvider.user?.uid ?? ''),
+          future: ref.read(syncProvider.notifier).getSyncLogs(authState.user?.uid ?? ''),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -529,8 +535,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   void _refreshData() {
-    final milkEntryProvider = context.read<MilkEntryProvider>();
-    milkEntryProvider.loadEntriesByDateRange(_startDate, _endDate);
+    ref.read(milkEntryProvider.notifier).loadEntriesByDateRange(_startDate, _endDate);
   }
 
   void _exportVendorsCSV(List<Vendor> vendors) {

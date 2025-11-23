@@ -1,36 +1,60 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/models/index.dart';
 import 'package:milkmanagment/services/index.dart';
 import 'package:uuid/uuid.dart';
 
-class VendorProvider with ChangeNotifier {
+class VendorState {
+  final List<Vendor> vendors;
+  final bool isLoading;
+  final String? error;
+
+  VendorState({
+    this.vendors = const [],
+    this.isLoading = false,
+    this.error,
+  });
+
+  VendorState copyWith({
+    List<Vendor>? vendors,
+    bool? isLoading,
+    String? error,
+  }) {
+    return VendorState(
+      vendors: vendors ?? this.vendors,
+      isLoading: isLoading ?? this.isLoading,
+      error: error ?? this.error,
+    );
+  }
+
+  Vendor? getVendorById(String id) {
+    try {
+      return vendors.firstWhere((v) => v.id == id);
+    } catch (e) {
+      return null;
+    }
+  }
+}
+
+class VendorNotifier extends StateNotifier<VendorState> {
   final DatabaseService _dbService = DatabaseService();
   final FirebaseService _firebaseService = FirebaseService();
 
-  List<Vendor> _vendors = [];
-  bool _isLoading = false;
-  String? _error;
-
-  List<Vendor> get vendors => _vendors;
-  bool get isLoading => _isLoading;
-  String? get error => _error;
+  VendorNotifier() : super(VendorState());
 
   Future<void> loadVendors() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
-      _vendors = await _dbService.getAllVendors();
-      print('Loaded ${_vendors.length} vendors from local database');
+      var vendors = await _dbService.getAllVendors();
+      print('Loaded ${vendors.length} vendors from local database');
 
       // If no local vendors found, try to fetch from Firestore
-      if (_vendors.isEmpty) {
+      if (vendors.isEmpty) {
         print('No local vendors found, fetching from Firestore...');
         try {
           await _firebaseService.fetchVendorsFromFirestore();
-          _vendors = await _dbService.getAllVendors();
-          print('After Firestore fetch, loaded ${_vendors.length} vendors from local database');
+          vendors = await _dbService.getAllVendors();
+          print('After Firestore fetch, loaded ${vendors.length} vendors from local database');
         } catch (e) {
           print('Failed to fetch vendors from Firestore: $e');
           // If Firestore fetch fails, continue with empty list
@@ -38,20 +62,15 @@ class VendorProvider with ChangeNotifier {
         }
       }
 
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(vendors: vendors, isLoading: false);
     } catch (e) {
       print('Error loading vendors: $e');
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
 
   Future<bool> addVendor(Vendor vendor) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
       final newVendor = Vendor(
@@ -89,23 +108,18 @@ class VendorProvider with ChangeNotifier {
         print('Failed to upload vendor to Firestore: $e');
       }
 
-      _vendors.add(newVendor);
-      print('Vendor added to provider list. Total vendors: ${_vendors.length}');
-      _isLoading = false;
-      notifyListeners();
+      final updatedVendors = [...state.vendors, newVendor];
+      print('Vendor added to provider list. Total vendors: ${updatedVendors.length}');
+      state = state.copyWith(vendors: updatedVendors, isLoading: false);
       return true;
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
       return false;
     }
   }
 
   Future<bool> updateVendor(Vendor vendor) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
       final updated = vendor.copyWith(
@@ -128,26 +142,17 @@ class VendorProvider with ChangeNotifier {
       } catch (e) {
       }
 
-      final index = _vendors.indexWhere((v) => v.id == vendor.id);
-      if (index >= 0) {
-        _vendors[index] = updated;
-      }
-
-      _isLoading = false;
-      notifyListeners();
+      final updatedVendors = state.vendors.map((v) => v.id == vendor.id ? updated : v).toList();
+      state = state.copyWith(vendors: updatedVendors, isLoading: false);
       return true;
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
       return false;
     }
   }
 
   Future<bool> deleteVendor(String id) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
       await _dbService.deleteVendor(id);
@@ -165,14 +170,11 @@ class VendorProvider with ChangeNotifier {
       } catch (e) {
       }
 
-      _vendors.removeWhere((v) => v.id == id);
-      _isLoading = false;
-      notifyListeners();
+      final updatedVendors = state.vendors.where((v) => v.id != id).toList();
+      state = state.copyWith(vendors: updatedVendors, isLoading: false);
       return true;
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
       return false;
     }
   }
@@ -182,24 +184,18 @@ class VendorProvider with ChangeNotifier {
       print('Starting vendor sync...');
       await _firebaseService.fetchVendorsFromFirestore();
       await loadVendors();
-      print('Vendor sync completed. Total vendors: ${_vendors.length}');
+      print('Vendor sync completed. Total vendors: ${state.vendors.length}');
     } catch (e) {
       print('Error during vendor sync: $e');
-      _error = e.toString();
-      notifyListeners();
-    }
-  }
-
-  Vendor? getVendorById(String id) {
-    try {
-      return _vendors.firstWhere((v) => v.id == id);
-    } catch (e) {
-      return null;
+      state = state.copyWith(error: e.toString());
     }
   }
 
   void clearError() {
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(error: null);
   }
 }
+
+final vendorProvider = StateNotifierProvider<VendorNotifier, VendorState>((ref) {
+  return VendorNotifier();
+});

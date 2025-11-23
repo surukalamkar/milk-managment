@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:milkmanagment/models/index.dart';
 import 'package:milkmanagment/providers/index.dart';
 import 'package:milkmanagment/services/index.dart';
 import 'package:milkmanagment/widgets/index.dart';
 
-class BillingScreen extends StatefulWidget {
+class BillingScreen extends ConsumerStatefulWidget {
   const BillingScreen({Key? key}) : super(key: key);
 
   @override
-  State<BillingScreen> createState() => _BillingScreenState();
+  ConsumerState<BillingScreen> createState() => _BillingScreenState();
 }
 
-class _BillingScreenState extends State<BillingScreen> {
+class _BillingScreenState extends ConsumerState<BillingScreen> {
   late BillingService _billingService;
   late PdfInvoiceService _pdfService;
   Vendor? _selectedVendor;
@@ -59,8 +59,9 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Widget _buildVendorSelection() {
-    return Consumer<VendorProvider>(
-      builder: (context, vendorProvider, _) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final vendorState = ref.watch(vendorProvider);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -73,7 +74,7 @@ class _BillingScreenState extends State<BillingScreen> {
               isExpanded: true,
               value: _selectedVendor,
               hint: const Text('Choose a vendor'),
-              items: vendorProvider.vendors.map((vendor) {
+              items: vendorState.vendors.map((vendor) {
                 return DropdownMenuItem(
                   value: vendor,
                   child: Text(vendor.name),

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/models/vendor.dart';
 import 'package:milkmanagment/providers/vendor_provider.dart';
 import 'package:milkmanagment/widgets/index.dart';
 
-class AddVendorScreen extends StatefulWidget {
+class AddVendorScreen extends ConsumerStatefulWidget {
   const AddVendorScreen({Key? key}) : super(key: key);
 
   @override
-  State<AddVendorScreen> createState() => _AddVendorScreenState();
+  ConsumerState<AddVendorScreen> createState() => _AddVendorScreenState();
 }
 
-class _AddVendorScreenState extends State<AddVendorScreen> {
+class _AddVendorScreenState extends ConsumerState<AddVendorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -39,6 +39,8 @@ class _AddVendorScreenState extends State<AddVendorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final vendorState = ref.watch(vendorProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Add Vendor'),
@@ -47,9 +49,7 @@ class _AddVendorScreenState extends State<AddVendorScreen> {
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Consumer<VendorProvider>(
-            builder: (context, vendorProvider, _) {
-              return Form(
+          child: Form(
                 key: _formKey,
                 child: Column(
                   children: [
@@ -170,7 +170,7 @@ class _AddVendorScreenState extends State<AddVendorScreen> {
                       prefixIcon: const Icon(Icons.attach_money),
                     ),
                     const SizedBox(height: 24),
-                    if (vendorProvider.error != null) ...[
+                    if (vendorState.error != null) ...[
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -179,7 +179,7 @@ class _AddVendorScreenState extends State<AddVendorScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          vendorProvider.error!,
+                          vendorState.error!,
                           style: const TextStyle(color: Colors.red),
                         ),
                       ),
@@ -187,7 +187,7 @@ class _AddVendorScreenState extends State<AddVendorScreen> {
                     ],
                     CustomButton(
                       label: 'Add Vendor',
-                      isLoading: vendorProvider.isLoading,
+                      isLoading: vendorState.isLoading,
                       onPressed: () async {
                         if (_formKey.currentState!.validate()) {
                           final vendor = Vendor(
@@ -202,7 +202,7 @@ class _AddVendorScreenState extends State<AddVendorScreen> {
                             goatRate: double.tryParse(_goatRateController.text) ?? 0.0,
                           );
 
-                          final success = await vendorProvider.addVendor(vendor);
+                          final success = await ref.read(vendorProvider.notifier).addVendor(vendor);
 
                           if (success && mounted) {
                             Navigator.of(context).pop();
@@ -217,8 +217,6 @@ class _AddVendorScreenState extends State<AddVendorScreen> {
                     ),
                   ],
                 ),
-              );
-            },
           ),
         ),
       ),

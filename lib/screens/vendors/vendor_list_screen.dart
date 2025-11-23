@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/providers/vendor_provider.dart';
 import 'package:milkmanagment/widgets/index.dart';
 
-class VendorListScreen extends StatefulWidget {
+class VendorListScreen extends ConsumerStatefulWidget {
   const VendorListScreen({Key? key}) : super(key: key);
 
   @override
-  State<VendorListScreen> createState() => _VendorListScreenState();
+  ConsumerState<VendorListScreen> createState() => _VendorListScreenState();
 }
 
-class _VendorListScreenState extends State<VendorListScreen> {
+class _VendorListScreenState extends ConsumerState<VendorListScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -18,7 +19,7 @@ class _VendorListScreenState extends State<VendorListScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<VendorProvider>().loadVendors();
+      ref.read(vendorProvider.notifier).loadVendors();
     });
   }
 
@@ -30,6 +31,8 @@ class _VendorListScreenState extends State<VendorListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final vendorState = ref.watch(vendorProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Vendors'),
@@ -38,45 +41,41 @@ class _VendorListScreenState extends State<VendorListScreen> {
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () {
-              Navigator.of(context).pushNamed('/add-vendor');
+              context.push('/add-vendor');
             },
           ),
         ],
       ),
-      body: Consumer<VendorProvider>(
-        builder: (context, vendorProvider, _) {
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (value) {
-                    setState(() => _searchQuery = value.toLowerCase());
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Search vendors...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() => _searchQuery = value.toLowerCase());
+              },
+              decoration: InputDecoration(
+                hintText: 'Search vendors...',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              Expanded(
-                child: vendorProvider.isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _buildVendorList(vendorProvider),
-              ),
-            ],
-          );
-        },
+            ),
+          ),
+          Expanded(
+            child: vendorState.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _buildVendorList(vendorState),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildVendorList(VendorProvider vendorProvider) {
-    final filteredVendors = vendorProvider.vendors
+  Widget _buildVendorList(VendorState vendorState) {
+    final filteredVendors = vendorState.vendors
         .where((vendor) =>
             vendor.name.toLowerCase().contains(_searchQuery) ||
             vendor.phone.contains(_searchQuery) ||
@@ -117,7 +116,7 @@ class _VendorListScreenState extends State<VendorListScreen> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await vendorProvider.loadVendors();
+        await ref.read(vendorProvider.notifier).loadVendors();
       },
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
@@ -127,26 +126,20 @@ class _VendorListScreenState extends State<VendorListScreen> {
           return VendorCard(
             vendor: vendor,
             onEdit: () {
-              Navigator.of(context).pushNamed(
-                '/edit-vendor',
-                arguments: vendor,
-              );
+              context.push('/edit-vendor', extra: vendor);
             },
             onDelete: () {
               _showDeleteDialog(
                 context,
                 vendor.name,
                 () {
-                  vendorProvider.deleteVendor(vendor.id);
+                  ref.read(vendorProvider.notifier).deleteVendor(vendor.id);
                   Navigator.pop(context);
                 },
               );
             },
             onTap: () {
-              Navigator.of(context).pushNamed(
-                '/vendor-details',
-                arguments: vendor.id,
-              );
+              context.push('/vendor-details', extra: vendor.id);
             },
           );
         },

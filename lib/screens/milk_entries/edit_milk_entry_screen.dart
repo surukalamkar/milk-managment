@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/models/index.dart';
 import 'package:milkmanagment/providers/index.dart';
 import 'package:milkmanagment/widgets/index.dart';
 
-class EditMilkEntryScreen extends StatefulWidget {
+class EditMilkEntryScreen extends ConsumerStatefulWidget {
   final MilkEntry entry;
 
   const EditMilkEntryScreen({Key? key, required this.entry}) : super(key: key);
 
   @override
-  State<EditMilkEntryScreen> createState() => _EditMilkEntryScreenState();
+  ConsumerState<EditMilkEntryScreen> createState() => _EditMilkEntryScreenState();
 }
 
-class _EditMilkEntryScreenState extends State<EditMilkEntryScreen> {
+class _EditMilkEntryScreenState extends ConsumerState<EditMilkEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _litersController;
   late TextEditingController _pricePerLiterController;
@@ -56,13 +56,15 @@ class _EditMilkEntryScreenState extends State<EditMilkEntryScreen> {
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Consumer2<MilkEntryProvider, VendorProvider>(
-            builder: (context, milkEntryProvider, vendorProvider, _) {
+          child: Consumer(
+            builder: (context, ref, _) {
+              final milkEntryState = ref.watch(milkEntryProvider);
+              final vendorState = ref.watch(vendorProvider);
               return Form(
                 key: _formKey,
                 child: Column(
                   children: [
-                    _buildVendorDropdown(vendorProvider.vendors),
+                    _buildVendorDropdown(vendorState.vendors),
                     const SizedBox(height: 16),
                     _buildMilkTypeDropdown(),
                     const SizedBox(height: 16),
@@ -143,7 +145,7 @@ class _EditMilkEntryScreenState extends State<EditMilkEntryScreen> {
                       prefixIcon: const Icon(Icons.note),
                     ),
                     const SizedBox(height: 24),
-                    if (milkEntryProvider.error != null) ...[
+                    if (milkEntryState.error != null) ...[
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -152,7 +154,7 @@ class _EditMilkEntryScreenState extends State<EditMilkEntryScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          milkEntryProvider.error!,
+                          milkEntryState.error!,
                           style: const TextStyle(color: Colors.red),
                         ),
                       ),
@@ -160,7 +162,7 @@ class _EditMilkEntryScreenState extends State<EditMilkEntryScreen> {
                     ],
                     CustomButton(
                       label: 'Update Entry',
-                      isLoading: milkEntryProvider.isLoading,
+                      isLoading: milkEntryState.isLoading,
                       onPressed: () async {
                         if (_formKey.currentState!.validate()) {
                           final updatedEntry = widget.entry.copyWith(
@@ -175,7 +177,7 @@ class _EditMilkEntryScreenState extends State<EditMilkEntryScreen> {
                             notes: _notesController.text,
                           );
 
-                          final success = await milkEntryProvider.updateEntry(
+                          final success = await ref.read(milkEntryProvider.notifier).updateEntry(
                             updatedEntry,
                           );
 

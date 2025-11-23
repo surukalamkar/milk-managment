@@ -1,72 +1,89 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:milkmanagment/models/index.dart';
 import 'package:milkmanagment/services/index.dart';
 import 'package:uuid/uuid.dart';
 
-class MilkEntryProvider with ChangeNotifier {
+class MilkEntryState {
+  final List<MilkEntry> entries;
+  final bool isLoading;
+  final String? error;
+
+  MilkEntryState({
+    this.entries = const [],
+    this.isLoading = false,
+    this.error,
+  });
+
+  MilkEntryState copyWith({
+    List<MilkEntry>? entries,
+    bool? isLoading,
+    String? error,
+  }) {
+    return MilkEntryState(
+      entries: entries ?? this.entries,
+      isLoading: isLoading ?? this.isLoading,
+      error: error ?? this.error,
+    );
+  }
+
+  double getTotalLiters() {
+    return entries.fold(0.0, (sum, entry) => sum + entry.liters);
+  }
+
+  double getTotalAmount() {
+    return entries.fold(0.0, (sum, entry) => sum + entry.totalAmount);
+  }
+
+  Map<MilkType, double> getLitersByType() {
+    final map = <MilkType, double>{};
+    for (var entry in entries) {
+      map[entry.milkType] = (map[entry.milkType] ?? 0.0) + entry.liters;
+    }
+    return map;
+  }
+}
+
+class MilkEntryNotifier extends StateNotifier<MilkEntryState> {
   final DatabaseService _dbService = DatabaseService();
   final FirebaseService _firebaseService = FirebaseService();
 
-  List<MilkEntry> _entries = [];
-  bool _isLoading = false;
-  String? _error;
-
-  List<MilkEntry> get entries => _entries;
-  bool get isLoading => _isLoading;
-  String? get error => _error;
+  MilkEntryNotifier() : super(MilkEntryState());
 
   Future<void> loadEntriesByVendor(String vendorId) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
-      _entries = await _dbService.getMilkEntriesByVendor(vendorId);
-      _isLoading = false;
-      notifyListeners();
+      final entries = await _dbService.getMilkEntriesByVendor(vendorId);
+      state = state.copyWith(entries: entries, isLoading: false);
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
 
   Future<void> loadEntriesByDate(DateTime date) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
-      _entries = await _dbService.getMilkEntriesByDate(date);
-      _isLoading = false;
-      notifyListeners();
+      final entries = await _dbService.getMilkEntriesByDate(date);
+      state = state.copyWith(entries: entries, isLoading: false);
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
 
   Future<void> loadEntriesByDateRange(DateTime start, DateTime end) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
-      _entries = await _dbService.getMilkEntriesInDateRange(start, end);
-      _isLoading = false;
-      notifyListeners();
+      final entries = await _dbService.getMilkEntriesInDateRange(start, end);
+      state = state.copyWith(entries: entries, isLoading: false);
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
 
   Future<bool> addEntry(MilkEntry entry) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
       // Ensure database is initialized
@@ -99,22 +116,17 @@ class MilkEntryProvider with ChangeNotifier {
       } catch (e) {
       }
 
-      _entries.add(newEntry);
-      _isLoading = false;
-      notifyListeners();
+      final updatedEntries = [...state.entries, newEntry];
+      state = state.copyWith(entries: updatedEntries, isLoading: false);
       return true;
     } catch (e) {
-      _error = _getUserFriendlyErrorMessage(e);
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: _getUserFriendlyErrorMessage(e), isLoading: false);
       return false;
     }
   }
 
   Future<bool> updateEntry(MilkEntry entry) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
       final updated = entry.copyWith(
@@ -137,26 +149,17 @@ class MilkEntryProvider with ChangeNotifier {
       } catch (e) {
       }
 
-      final index = _entries.indexWhere((e) => e.id == entry.id);
-      if (index >= 0) {
-        _entries[index] = updated;
-      }
-
-      _isLoading = false;
-      notifyListeners();
+      final updatedEntries = state.entries.map((e) => e.id == entry.id ? updated : e).toList();
+      state = state.copyWith(entries: updatedEntries, isLoading: false);
       return true;
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
       return false;
     }
   }
 
   Future<bool> deleteEntry(String id) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(isLoading: true, error: null);
 
     try {
       await _dbService.deleteMilkEntry(id);
@@ -174,14 +177,11 @@ class MilkEntryProvider with ChangeNotifier {
       } catch (e) {
       }
 
-      _entries.removeWhere((e) => e.id == id);
-      _isLoading = false;
-      notifyListeners();
+      final updatedEntries = state.entries.where((e) => e.id != id).toList();
+      state = state.copyWith(entries: updatedEntries, isLoading: false);
       return true;
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
       return false;
     }
   }
@@ -194,30 +194,28 @@ class MilkEntryProvider with ChangeNotifier {
         DateTime.now(),
       );
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
   double getTotalLiters() {
-    return _entries.fold(0.0, (sum, entry) => sum + entry.liters);
+    return state.entries.fold(0.0, (sum, entry) => sum + entry.liters);
   }
 
   double getTotalAmount() {
-    return _entries.fold(0.0, (sum, entry) => sum + entry.totalAmount);
+    return state.entries.fold(0.0, (sum, entry) => sum + entry.totalAmount);
   }
 
   Map<MilkType, double> getLitersByType() {
     final map = <MilkType, double>{};
-    for (var entry in _entries) {
+    for (var entry in state.entries) {
       map[entry.milkType] = (map[entry.milkType] ?? 0.0) + entry.liters;
     }
     return map;
   }
 
   void clearError() {
-    _error = null;
-    notifyListeners();
+    state = state.copyWith(error: null);
   }
 
   String _getUserFriendlyErrorMessage(dynamic error) {
@@ -234,3 +232,7 @@ class MilkEntryProvider with ChangeNotifier {
     }
   }
 }
+
+final milkEntryProvider = StateNotifierProvider<MilkEntryNotifier, MilkEntryState>((ref) {
+  return MilkEntryNotifier();
+});
