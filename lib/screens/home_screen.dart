@@ -20,7 +20,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final milkEntryProvider = context.read<MilkEntryProvider>();
       final syncProvider = context.read<SyncProvider>();
 
-      vendorProvider.loadVendors();
+      // Always sync vendors from Firebase to ensure latest data
+      vendorProvider.syncVendors();
       milkEntryProvider.loadEntriesByDate(DateTime.now());
       syncProvider.updateSyncStatus();
     });

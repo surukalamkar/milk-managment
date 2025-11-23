@@ -18,7 +18,7 @@ class FirebaseService {
     try {
       await _firestore
           .collection(vendorsCollection)
-          .doc(vendor.id)
+          .doc(vendor.name)
           .set(vendor.toMap(), SetOptions(merge: true));
 
       await _updateSyncStatus(vendor.id, 'vendor', SyncState.synced);
@@ -53,12 +53,12 @@ class FirebaseService {
     }
   }
 
-  Future<void> deleteVendorFromFirestore(String vendorId) async {
+  Future<void> deleteVendorFromFirestore(String vendorName) async {
     try {
-      await _firestore.collection(vendorsCollection).doc(vendorId).delete();
-      await _updateSyncStatus(vendorId, 'vendor', SyncState.synced);
+      await _firestore.collection(vendorsCollection).doc(vendorName).delete();
+      await _updateSyncStatus(vendorName, 'vendor', SyncState.synced);
     } catch (e) {
-      await _updateSyncStatus(vendorId, 'vendor', SyncState.failed, error: e.toString());
+      await _updateSyncStatus(vendorName, 'vendor', SyncState.failed, error: e.toString());
       rethrow;
     }
   }
@@ -77,10 +77,16 @@ class FirebaseService {
     try {
       final snapshot = await _firestore
           .collection(vendorsCollection)
-          .where('isActive', isEqualTo: true)
           .get();
 
-      final vendors = snapshot.docs.map((doc) => Vendor.fromMap(doc.data())).toList();
+      final vendors = snapshot.docs.map((doc) {
+        final data = doc.data();
+        // Set id to document ID (which is vendor name) for consistency
+        data['id'] = doc.id;
+        final vendor = Vendor.fromMap(data);
+        // Only return active vendors
+        return vendor.isActive ? vendor : null;
+      }).where((vendor) => vendor != null).cast<Vendor>().toList();
 
       for (var vendor in vendors) {
         await _dbService.insertVendor(vendor);
@@ -88,6 +94,7 @@ class FirebaseService {
 
       return vendors;
     } catch (e) {
+      print('Error fetching vendors from Firestore: $e');
       rethrow;
     }
   }

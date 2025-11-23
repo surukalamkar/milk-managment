@@ -54,7 +54,7 @@ class Vendor {
       goatRate: (map['goatRate'] as num?)?.toDouble() ?? 0.0,
       totalLiters: (map['totalLiters'] as num?)?.toDouble() ?? 0.0,
       totalAmount: (map['totalAmount'] as num?)?.toDouble() ?? 0.0,
-      isActive: map['isActive'] as bool? ?? true,
+      isActive: map['isActive'] is bool ? map['isActive'] as bool : (map['isActive'] as int? ?? 1) == 1,
       createdAt: map['createdAt'] is String
           ? DateTime.parse(map['createdAt'] as String)
           : DateTime.now(),

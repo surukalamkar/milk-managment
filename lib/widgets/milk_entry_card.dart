@@ -10,13 +10,13 @@ class MilkEntryCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   const MilkEntryCard({
-    Key? key,
+    super.key,
     required this.entry,
     required this.vendorName,
     required this.onEdit,
     required this.onDelete,
     this.onTap,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

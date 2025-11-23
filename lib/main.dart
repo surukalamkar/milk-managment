@@ -5,6 +5,7 @@ import 'package:milkmanagment/config/theme.dart';
 import 'package:milkmanagment/firebase_options.dart';
 import 'package:milkmanagment/models/index.dart';
 import 'package:milkmanagment/providers/index.dart';
+import 'package:milkmanagment/services/index.dart';
 import 'package:milkmanagment/screens/auth/forgot_password_screen.dart';
 import 'package:milkmanagment/screens/auth/login_screen.dart';
 import 'package:milkmanagment/screens/auth/register_screen.dart';
@@ -17,12 +18,26 @@ import 'package:milkmanagment/screens/vendors/edit_vendor_screen.dart';
 import 'package:milkmanagment/screens/vendors/vendor_list_screen.dart';
 import 'package:milkmanagment/screens/admin/admin_dashboard.dart';
 import 'package:milkmanagment/screens/billing/billing_screen.dart';
+import 'dart:developer';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+
+  // Initialize database
+  try {
+    await DatabaseService().initialize();
+  } catch (e) {
+    log('Database initialization failed: $e');
+  }
+
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    // Firebase app already exists, continue
+    log('Firebase already initialized: $e');
+  }
   runApp(const MainApp());
 }
 
@@ -57,7 +72,10 @@ class MainApp extends StatelessWidget {
             ),
             routes: {
               '/login': (context) => const LoginScreen(),
-              '/register': (context) => const RegisterScreen(),
+              '/register': (context) {
+                final email = ModalRoute.of(context)?.settings.arguments as String?;
+                return RegisterScreen(initialEmail: email);
+              },
               '/forgot-password': (context) => const ForgotPasswordScreen(),
               '/home': (context) => const HomeScreen(),
               '/vendors': (context) => const VendorListScreen(),

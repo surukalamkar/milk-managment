@@ -69,6 +69,8 @@ class MilkEntryProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      // Ensure database is initialized
+      await _dbService.initialize();
       final newEntry = MilkEntry(
         id: const Uuid().v4(),
         vendorId: entry.vendorId,
@@ -102,7 +104,7 @@ class MilkEntryProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString();
+      _error = _getUserFriendlyErrorMessage(e);
       _isLoading = false;
       notifyListeners();
       return false;
@@ -216,5 +218,19 @@ class MilkEntryProvider with ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  String _getUserFriendlyErrorMessage(dynamic error) {
+    final errorString = error.toString().toLowerCase();
+
+    if (errorString.contains('database') || errorString.contains('sqlite')) {
+      return 'Database error. Please try again or restart the app.';
+    } else if (errorString.contains('network') || errorString.contains('connection')) {
+      return 'Network error. Please check your internet connection.';
+    } else if (errorString.contains('permission') || errorString.contains('access')) {
+      return 'Permission error. Please check app permissions.';
+    } else {
+      return 'An unexpected error occurred. Please try again.';
+    }
   }
 }

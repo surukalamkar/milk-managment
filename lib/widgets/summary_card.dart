@@ -20,50 +20,56 @@ class SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = backgroundColor ?? Theme.of(context).primaryColor.withOpacity(0.1);
+    final bgColor =
+        backgroundColor ?? Theme.of(context).primaryColor.withOpacity(0.1);
     final txtColor = textColor ?? Theme.of(context).primaryColor;
 
     return Card(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(08),
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, color: txtColor, size: 24),
-                  const SizedBox(width: 8),
+                  Icon(icon, color: txtColor, size: 20),
+                  const SizedBox(width: 4),
                 ],
                 Expanded(
                   child: Text(
                     title,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
-                        ),
+                      color: Colors.grey[600],
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 2),
             Text(
               value,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: txtColor,
-                  ),
+                fontWeight: FontWeight.bold,
+                color: txtColor,
+                fontSize: 10,
+              ),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 4),
               Text(
                 subtitle!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[600],
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: Colors.grey[600],
+                
+                  fontSize: 08),
               ),
             ],
           ],

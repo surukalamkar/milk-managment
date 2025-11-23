@@ -22,9 +22,26 @@ class VendorProvider with ChangeNotifier {
 
     try {
       _vendors = await _dbService.getAllVendors();
+      print('Loaded ${_vendors.length} vendors from local database');
+
+      // If no local vendors found, try to fetch from Firestore
+      if (_vendors.isEmpty) {
+        print('No local vendors found, fetching from Firestore...');
+        try {
+          await _firebaseService.fetchVendorsFromFirestore();
+          _vendors = await _dbService.getAllVendors();
+          print('After Firestore fetch, loaded ${_vendors.length} vendors from local database');
+        } catch (e) {
+          print('Failed to fetch vendors from Firestore: $e');
+          // If Firestore fetch fails, continue with empty list
+          // This allows the app to work offline
+        }
+      }
+
       _isLoading = false;
       notifyListeners();
     } catch (e) {
+      print('Error loading vendors: $e');
       _error = e.toString();
       _isLoading = false;
       notifyListeners();
@@ -55,6 +72,7 @@ class VendorProvider with ChangeNotifier {
       );
 
       await _dbService.insertVendor(newVendor);
+      print('Vendor added to local database: ${newVendor.name} (ID: ${newVendor.id})');
 
       final syncStatus = SyncStatus(
         id: const Uuid().v4(),
@@ -66,10 +84,13 @@ class VendorProvider with ChangeNotifier {
 
       try {
         await _firebaseService.uploadVendor(newVendor);
+        print('Vendor uploaded to Firestore: ${newVendor.name}');
       } catch (e) {
+        print('Failed to upload vendor to Firestore: $e');
       }
 
       _vendors.add(newVendor);
+      print('Vendor added to provider list. Total vendors: ${_vendors.length}');
       _isLoading = false;
       notifyListeners();
       return true;
@@ -158,9 +179,12 @@ class VendorProvider with ChangeNotifier {
 
   Future<void> syncVendors() async {
     try {
+      print('Starting vendor sync...');
       await _firebaseService.fetchVendorsFromFirestore();
       await loadVendors();
+      print('Vendor sync completed. Total vendors: ${_vendors.length}');
     } catch (e) {
+      print('Error during vendor sync: $e');
       _error = e.toString();
       notifyListeners();
     }

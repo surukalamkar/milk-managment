@@ -168,9 +168,10 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _clearLocalCache(BuildContext context) async {
     try {
-      final dbService = context.read<AuthProvider>();
+      // Note: This method is not implemented yet
+      // TODO: Implement proper local cache clearing
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Local cache cleared')),
+        const SnackBar(content: Text('Local cache clearing not implemented yet')),
       );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(

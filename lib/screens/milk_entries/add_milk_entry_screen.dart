@@ -26,12 +26,16 @@ class _AddMilkEntryScreenState extends State<AddMilkEntryScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final vendors = context.read<VendorProvider>().vendors;
-      if (vendors.isNotEmpty && _selectedVendorId == null) {
-        setState(() {
-          _selectedVendorId = vendors.first.id;
-        });
-      }
+      final vendorProvider = context.read<VendorProvider>();
+      // Ensure vendors are loaded
+      vendorProvider.loadVendors().then((_) {
+        final vendors = vendorProvider.vendors;
+        if (vendors.isNotEmpty && _selectedVendorId == null) {
+          setState(() {
+            _selectedVendorId = vendors.first.id;
+          });
+        }
+      });
     });
   }
 

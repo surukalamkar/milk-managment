@@ -112,13 +112,27 @@ class _LoginScreenState extends State<LoginScreen> {
                           isLoading: authProvider.isLoading,
                           onPressed: () async {
                             if (_formKey.currentState!.validate()) {
-                              final success = await authProvider.login(
-                                email: _emailController.text,
-                                password: _passwordController.text,
-                              );
+                              try {
+                                final success = await authProvider.login(
+                                  email: _emailController.text,
+                                  password: _passwordController.text,
+                                );
 
-                              if (success && mounted) {
-                                Navigator.of(context).pushReplacementNamed('/home');
+                                if (success && mounted) {
+                                  Navigator.of(context).pushReplacementNamed('/home');
+                                }
+                              } catch (e) {
+                                // Check if the error is "user-not-found"
+                                if (e.toString().contains('user-not-found') ||
+                                    e.toString().contains('User not found')) {
+                                  if (mounted) {
+                                    Navigator.of(context).pushNamed(
+                                      '/register',
+                                      arguments: _emailController.text,
+                                    );
+                                  }
+                                }
+                                // Other errors will be handled by the AuthProvider and displayed in the UI
                               }
                             }
                           },

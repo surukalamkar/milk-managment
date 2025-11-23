@@ -6,22 +6,21 @@ import 'package:milkmanagment/widgets/index.dart';
 import 'package:intl/intl.dart';
 
 class AdminDashboard extends StatefulWidget {
-  const AdminDashboard({Key? key}) : super(key: key);
-
+  const AdminDashboard({super.key});
   @override
   State<AdminDashboard> createState() => _AdminDashboardState();
 }
-
 class _AdminDashboardState extends State<AdminDashboard> {
   DateTime _startDate = DateTime.now().subtract(const Duration(days: 30));
   DateTime _endDate = DateTime.now();
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final milkEntryProvider = context.read<MilkEntryProvider>();
+      final vendorProvider = context.read<VendorProvider>();
       milkEntryProvider.loadEntriesByDateRange(_startDate, _endDate);
+      vendorProvider.syncVendors();
     });
   }
 
@@ -35,10 +34,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
           centerTitle: true,
           bottom: const TabBar(
             tabs: [
-              Tab(text: 'Dashboard'),
-              Tab(text: 'Vendors'),
-              Tab(text: 'Entries'),
-              Tab(text: 'Logs'),
+              Tab(text: 'Dashboard',),
+              Tab(text: 'Vendors',),
+              Tab(text: 'Entries',),
+              Tab(text: 'Logs',),
             ],
           ),
         ),
@@ -154,7 +153,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
         final totalLiters = milkEntryProvider.getTotalLiters();
         final totalAmount = milkEntryProvider.getTotalAmount();
         final totalEntries = milkEntryProvider.entries.length;
-
         return GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
@@ -202,13 +200,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
       },
     );
   }
-
   Widget _buildTopVendors() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Top 5 Vendors',
+        'Top 5 Vendors',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -396,6 +393,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
   Widget _buildVendorsTab() {
     return Consumer<VendorProvider>(
       builder: (context, vendorProvider, _) {
+        if (vendorProvider.isLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
         return Column(
           children: [
             Padding(
@@ -408,19 +409,28 @@ class _AdminDashboardState extends State<AdminDashboard> {
               ),
             ),
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: vendorProvider.vendors.length,
-                itemBuilder: (context, index) {
-                  final vendor = vendorProvider.vendors[index];
-                  return VendorCard(
-                    vendor: vendor,
-                    onEdit: () {},
-                    onDelete: () {},
-                    onTap: () {},
-                  );
-                },
-              ),
+              child: vendorProvider.vendors.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No vendors found',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                              color: Colors.grey[600],
+                            ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: vendorProvider.vendors.length,
+                      itemBuilder: (context, index) {
+                        final vendor = vendorProvider.vendors[index];
+                        return VendorCard(
+                          vendor: vendor,
+                          onEdit: () {},
+                          onDelete: () {},
+                          onTap: () {},
+                        );
+                      },
+                    ),
             ),
           ],
         );

@@ -515,7 +515,7 @@ Future<List<SyncStatus>> getFailedSyncStatus()
 // Upload operations
 Future<void> uploadVendor(Vendor vendor)
 Future<void> uploadMilkEntry(MilkEntry entry)
-Future<void> deleteVendorFromFirestore(String vendorId)
+Future<void> deleteVendorFromFirestore(String vendorName)
 Future<void> deleteMilkEntryFromFirestore(String entryId)
 
 // Fetch operations
