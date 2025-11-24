@@ -5,7 +5,7 @@ import 'package:milkmanagment/providers/vendor_provider.dart';
 import 'package:milkmanagment/widgets/index.dart';
 
 class AddVendorScreen extends ConsumerStatefulWidget {
-  const AddVendorScreen({Key? key}) : super(key: key);
+  const AddVendorScreen({super.key});
 
   @override
   ConsumerState<AddVendorScreen> createState() => _AddVendorScreenState();
